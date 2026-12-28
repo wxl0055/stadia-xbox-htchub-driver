@@ -1,0 +1,7 @@
+id=xbox_bt_ff_htc
+name=Xbox BT Rumble (HTC 4.14.83)
+version=v1.3-test10
+versionCode=10
+author=local
+description=Diagnostic test10: event-driven Xbox 045e:0b13 FF driver for HTC 4.14.83. Same as test9 except idle remove sends no FF stop report.
+minMagisk=20400

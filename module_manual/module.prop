@@ -1,0 +1,7 @@
+id=xbox_bt_ff_htc_manual
+name=Xbox BT Rumble (Manual Test)
+version=v1.3-test9-manual
+versionCode=9
+author=local
+description=Manual-action test. Does not load at boot. Tap Action in Magisk to load xboxbt.ko and rebind 045e:0b13.
+minMagisk=20400

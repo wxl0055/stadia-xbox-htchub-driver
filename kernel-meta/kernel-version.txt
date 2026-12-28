@@ -1,0 +1,4 @@
+﻿Linux version 4.14.83-perf-gd2779062ad3c (and@AABM) (clang version 6.0.9 for Android NDK) #1 SMP PREEMPT Fri Feb 21 19:40:29 CST 2020
+Linux localhost 4.14.83-perf-gd2779062ad3c #1 SMP PREEMPT Fri Feb 21 19:40:29 CST 2020 aarch64
+9
+28
