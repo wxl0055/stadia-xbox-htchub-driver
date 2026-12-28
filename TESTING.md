@@ -1,175 +1,83 @@
-# Manual load and boot-load testing notes
+# Stadia Xbox HtcHub Driver v1.0.0 Testing
 
-## v1.0.0-rc1 candidate status (2026-12-28)
+**v1.0.0 is offline-verified only. No installation, restart, migration, listener
+stop, driver unload, or physical rumble test has been performed on the Hub for
+this version.**
 
-The current candidate **Stadia Xbox HtcHub Driver v1.0.0-rc1** has been built
-and verified offline only. It has **not** been installed, loaded, unloaded,
-rebound, or vibration-tested on the Hub. The current stage forbids all of
-those operations and forbids rebooting the Hub.
+## 1. Offline test entry point
 
-The procedures below are retained as historical v1.3-test10 and manual-test
-instructions. Do not treat them as authorization or as evidence for the
-rc1 candidate. Candidate evidence is in `docs/`, and the frozen rollback
-baseline is the original v1.3-test10 package plus the persistent backup
-under `HTC5G-Hub/backups/xbox-rumble-v1.3-test10-frozen-20261228/`.
-
-**Do not run the commands in this file against the Hub without separate
-explicit authorization for the candidate.**
-
-The previous manual test package (`v1.3-test9-manual.zip`) was archived with
-the superseded test9 build. The active verified package is the automatic
-v1.3-test10.
-
-Magisk 31.1 removed the old "Superuser access" setting. Root for ADB shell is
-granted in the Superuser tab by searching for `shell` and enabling
-`com.android.shell` (shown as Shell / SharedUID).
-
-**Do not use the v1.0, v1.1, or v1.2 test packages. Use v1.3-test10 or later.**
-v1.0 vibrated but the Hub froze. v1.1 fixed the
-driver-data and timer lifetime bugs and vibrated, but unloading the module
-double-freed the FF helper state and froze the Hub. v1.2 fixes the double free
-but still relies on the missing 4.14 synchronous FF teardown fix. v1.3 adds
-that workaround.
-
-The diagnostic build (v1.3 code plus init/exit logging) and the production v1.3
-binary have both been loaded, bound to the controller, checked for `FF`, and
-unloaded without vibration; the Hub stayed online and the controller was
-restored to `hid-generic`. See `README.md` for details. The v1.3-test5 Magisk
-test package's automatic boot service was fixed into v1.3-test6 and
-auto-loaded on the first boot test (`insmod attempt=1 rc=0`). The late-reconnect
-audit found that the failed connection stalled before the HID report descriptor
-was sent to uhid, so no kernel HID device or `xboxbt` probe existed; after one
-Bluetooth off/on the descriptor was sent and `hid-generic` claimed the device.
-v1.3-test8 was a deferred-load polling variant; it was never installed and is
-superseded. v1.3-test9 uses a native listener blocked on kernel
-`NETLINK_KOBJECT_UEVENT`: one startup scan, then only `SUBSYSTEM=hid` bind
-events for `0005:045E:0B13.*` trigger work. It loads `xboxbt` on first use and
-rebinds the controller; the module stays loaded across reconnects. There is no
-timer or polling loop. The listener parser passes host unit tests on the
-builder. The automatic test9 module path was installed and boot-tested; see
-the update below. The manual Action button has not yet been run with v1.3.
-
-Update 2026-12-28 02:35: v1.3-test9 was installed and rebooted. The listener
-started and blocked idle on netlink, `xboxbt` was not loaded, and no HID device
-was present. The controller's auto-connect failed before UHID_CREATE: HID
-Host's GATT search returned an empty result from the local cache
-(`bta_hh_gattc_callback event = 6` with no `event = 7`), while another GATT
-client populated the cache later and found the HID over GATT service
-`0x1812`. The HID Host did not retry. The module was then uninstalled at the
-user's request and the Hub rebooted. This time the stock stack's HID Host
-search found the cached HID service, read the 283-byte Report Map, created
-UHID, and the kernel bound `0005:045E:0B13.0001` to `hid-generic`
-(`/dev/input/event8`, no FF capability). This locates the intermittent
-handshake failure in the Android Bluetooth HID Host/GATT cache path rather
-than in the `xboxbt` driver.
-
-Update 2026-12-28 03:04: v1.3-test10 changes only the driver remove path: when
-both motor strengths are zero it skips the stop HID report; active rumble still
-sends the normal stop report. After the first test10 boot, the listener loaded
-and bound test10 at 03:00:24. A host reboot with test10 bound then produced
-automatic controller reconnection at 03:01:34 and HID bind/rebind at 03:01:36,
-without the user touching the controller. The controller stayed online and
-`/dev/input/event8` exposed `FF` / `FF_RUMBLE`. A one-second maximum rumble
-test (`65535/65535`, 1000 ms) returned 0 and the user confirmed actual
-vibration; no `xboxbt` error appeared and the controller stayed connected. The
-test9 automatic and manual packages are archived under
-`../backups/xbox-rumble-v1.3-test9-superseded/`.
-
-## 0. Diagnostic build reference
-
-The diagnostic module is
-`diagnostics/xboxbt-v1.3-diag.ko` (SHA-256
-`20247d1624a212d0174c745188796e6ab37bc390ddb5b41c8b69a0dfbca34c4b`).
-It is not installed in Magisk. It has the same functionality as v1.3 and only
-adds `pr_info` calls around `hid_register_driver()`. It was already loaded
-successfully once; the commands are kept for reference.
+Run on the Linux builder:
 
 ```sh
-adb push diagnostics/xboxbt-v1.3-diag.ko /data/local/tmp/xboxbt-diag.ko
-adb shell su -c 'sha256sum /data/local/tmp/xboxbt-diag.ko'
-adb shell su -c 'insmod /data/local/tmp/xboxbt-diag.ko'
-adb shell su -c 'dmesg | grep -E "xboxbt.*DIAG|module_layout|Unknown symbol|version magic" | tail -20'
-adb shell ls /sys/bus/hid/drivers/xboxbt
+cd /srv/build/htc5g-hub-rumble/v1.0.0-dev
+sh tests/run_offline_tests.sh
 ```
 
-If `EPERM` is returned again, the diagnostic messages show whether module init
-was entered and what `hid_register_driver()` returned. If no diagnostic message
-appears, the loader rejected the image before init. Do not install the Magisk
-ZIP or modify SELinux to work around the failure.
+This runs:
 
-Prerequisite: ADB shell must be allowed to use root in Magisk. Check:
+- **Driver host model** (`tests/host-state-model`): 13 state-machine tests,
+  9 probe-ownership tests, ASan+UBSan, and model TSan (when `SANITIZE=1`).
+- **Listener tests** (`tests/listener`): parser/event-filter cases; C lock tests
+  for acquisition, contention, `open()` failure, `ENOLCK`/`EIO`, FD closure,
+  normal exit and SIGKILL release; a link-wrapped and path-overridden host build
+  of the actual listener main to test primary/legacy contention, fail-closed
+  errors, ordering, and release after post-lock errors.
+- **Migration tests** (`tests/migration`): fresh install, legacy backup/disable,
+  repeat install, uninstall restore, missing-legacy restore, pre-disabled
+  preservation, pending/update/remove preflight aborts, failure before disable
+  and safe retry, backup retention, and service guard decisions.
+
+Then validate the built package:
 
 ```sh
-adb shell su -c id
+python3 tests/package/test_zip.py \
+  dist/stadia-xbox-htchub-driver-v1.0.0.zip module
 ```
 
-It must print `uid=0(root)`.
+The tests redirect `/data/adb` and `/proc` dependencies to temporary roots.
+They do not mount, load kernel modules, call HID/sysfs, or access a device.
 
-## 1. Push and load only the kernel module
+## 2. Build verification
 
-```sh
-adb push module/xboxbt.ko /data/local/tmp/xboxbt.ko
-adb shell su -c 'insmod /data/local/tmp/xboxbt.ko'
-adb shell su -c 'dmesg | tail -30'
-adb shell ls /sys/bus/hid/drivers/xboxbt
-```
+The v1.0.0 driver build is checked for:
 
-Expected: the driver directory exists and dmesg has no module-layout,
-vermagic, or unknown-symbol error.
+- ELF AArch64 relocatable module;
+- `vermagic=4.14.83-perf-gd2779062ad3c SMP preempt mod_unload modversions aarch64`;
+- module name `stadia_htchub`, empty depends, alias
+  `hid:b0005g*v0000045Ep00000B13`;
+- the same 36 undefined symbols and the same 37 `__versions` CRC entries as
+  rc1 (all checked against HTC `out/Module.symvers`);
+- no new unresolved symbol or CRC.
 
-## 2. Move the already-connected controller to the new driver
+The listener is checked as a static stripped AArch64 ELF, with no dynamic
+interpreter. `strings` exposes both the new primary lock and the intentional
+legacy compatibility lock, and the new driver sysfs path.
 
-```sh
-adb shell su -c 'id=$(basename $(ls -d /sys/bus/hid/devices/0005:045E:0B13.* | head -1)); echo $id; echo $id > /sys/bus/hid/drivers/hid-generic/unbind; echo $id > /sys/bus/hid/drivers/xboxbt/bind'
-```
+Evidence is stored under `docs/evidence/` and summarized in the engineering
+report.
 
-## 3. Read-only verification
+## 3. Offline acceptance currently covered
 
-```sh
-adb shell getevent -p | grep -A12 XboxTZ86
-adb shell dumpsys input | grep -i -A12 XboxTZ86
-```
+| Area | Offline coverage | Device status |
+|---|---|---|
+| Driver protocol | Source diff vs rc1; protocol text unchanged; module compiled with identical symbol set | NOT RE-RUN for v1.0.0 on Hub |
+| D1/D2/D3 | 13/13 + 9/9 models; ASan/UBSan/TSan; rc1 real baseline remains the functional reference | New binary not installed |
+| Listener lock fail-open | actual compiled listener main + C unit tests | New binary not installed |
+| Listener parser/startup/binding logic | parser tests; code only renamed except lock path/error handling | New binary not installed |
+| Magisk structure | ZIP item set/modes/integrity/byte equality | Not installed |
+| Migration | host simulation of Magisk scripts and backup/restore | Not executed on device |
+| Service startup guard | host shell simulation of real service and fake BusyBox | Not executed on Magisk |
 
-Expected: the capability list includes `FF` / `FF_RUMBLE`, and Android lists
-the controller as a vibrator. The event node may change after rebinding.
+## 4. Device acceptance plan (requires separate authorization)
 
-## 4. Direct motor test
+The full step-by-step plan, safety conditions, rollback triggers and evidence
+requirements are in
+[the device acceptance plan](docs/实机验收方案-v1.0.0-20261228.md).
 
-`tools/ff_rumble_test` is a static AArch64 diagnostic binary. It uploads one
-`FF_RUMBLE` effect, plays it for one second, stops it, and erases it. It
-produced a confirmed one-second vibration on the v1.0 and v1.1 drivers. The
-production v1.3 build also produced a user-confirmed one-second vibration:
-the test returned 0, there were no send errors, and the Hub stayed online for
-about 3.5 minutes with the driver left loaded.
+The plan preserves the fact that **dual-motor independent vibration was
+already physically verified on rc1**. For v1.0.0 the physical tests must be
+rerun with the new binary, not recorded as "never verified before". ARMSX2
+separate dual-channel intensity remains an independent acceptance item.
 
-```sh
-adb push tools/ff_rumble_test /data/local/tmp/ff_rumble_test
-adb shell su -c 'chmod 755 /data/local/tmp/ff_rumble_test'
-adb shell su -c '/data/local/tmp/ff_rumble_test /dev/input/event8 65535 65535 1000'
-```
-
-Replace `event8` with the controller's current event node. A short rumble
-should occur. If it does not, check `dmesg` for `failed to send rumble report`
-and check that the driver is bound to `045e:0b13`.
-
-The binary's SHA-256 is
-`44bde31b0a0e6c8e9dce6d2fd7bc984ae9984ee8788a12bc6ccec46f4f5c6768`.
-
-## 5. Test in the emulator
-
-Install NetherSX2, enable `Settings -> Controller Settings -> Enable Game
-Vibration`, select the controller for Port 1, and bind Large Motor / Small
-Motor. If the motors appear but a game does not vibrate, test another game
-that supports controller rumble.
-
-## Rollback
-
-The module is not installed in Magisk at this stage.
-
-```sh
-adb shell su -c 'rmmod xboxbt'
-```
-
-If the controller disappears, turn Bluetooth off/on or reboot. If the module
-itself cannot be unloaded, reboot: it will not auto-load because no Magisk
-module has been installed.
+Do not mark any `NOT RUN` device item as passed. Do not install this package
+until the user authorizes a specific deployment and rollback window.

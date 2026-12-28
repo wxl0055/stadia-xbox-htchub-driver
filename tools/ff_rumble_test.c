@@ -6,7 +6,7 @@
  *                   [duration-ms]
  *
  * It uploads one FF_RUMBLE effect, plays it, stops it, and erases it.
- * Intended to run as root after xboxbt.ko has been bound to the controller.
+ * Intended to run as root after stadia_htchub.ko has been bound to the controller.
  */
 
 #include <errno.h>

@@ -1,7 +1,7 @@
-id=xbox_bt_ff_htc
+id=stadia_xbox_htchub
 name=Stadia Xbox HtcHub Driver
-version=v1.0.0-rc1
-versionCode=100
+version=v1.0.0
+versionCode=1000
 author=local
-description=Release candidate: xboxbt lifecycle/state cleanup (D1/D2/D3), 045e:0b13 FF driver for HTC 4.14.83. Offline-verified only; not device-validated.
+description=Stadia Xbox HtcHub Driver v1.0.0: 045e:0b13 Bluetooth rumble for HTC 4.14.83 with D1/D2/D3 lifecycle/state fixes.
 minMagisk=20400

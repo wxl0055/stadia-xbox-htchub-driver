@@ -6,7 +6,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 CC=${CC:-gcc}
 TMPROOT=${TMPDIR:-/tmp}
-BUILD=$(mktemp -d "$TMPROOT/xboxbt-sandbox-tests.XXXXXX")
+BUILD=$(mktemp -d "$TMPROOT/stadia_htchub-sandbox-tests.XXXXXX")
 trap 'rm -rf "$BUILD"' EXIT HUP INT TERM
 
 COMMON="-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror"

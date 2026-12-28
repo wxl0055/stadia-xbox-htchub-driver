@@ -1,2 +1,2 @@
-obj-m += xboxbt.o
-xboxbt-y := xboxbt_hid.o ff-memless.o
+obj-m += stadia_htchub.o
+stadia_htchub-y := stadia_htchub_hid.o ff-memless.o

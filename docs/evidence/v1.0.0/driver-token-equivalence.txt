@@ -1,0 +1,2 @@
+stadia_htchub_hid.c: token_stream_after_name_mapping_and_whitespace_comment_removal_equal=True
+ff-memless.c: token_stream_after_name_mapping_and_whitespace_comment_removal_equal=True

@@ -1,15 +1,16 @@
 /*
- * xboxbt-uevent: event-driven rebind helper for the HTC 5G Hub.
+ * stadia-htchub-uevent: event-driven rebind helper for the HTC 5G Hub.
  *
  * The stock 4.14 HID bus tries drivers in registration order.  hid-generic
- * is built in and registers before the out-of-tree xboxbt driver, so a newly
- * connected Xbox controller is claimed by hid-generic first.  This daemon
- * blocks on the kernel uevent netlink socket and, on the controller's HID
- * bind event, moves the device to xboxbt.  There is no timer or polling.
+ * is built in and registers before the out-of-tree stadia_htchub driver, so a
+ * newly connected Xbox controller is claimed by hid-generic first.  This
+ * daemon blocks on the kernel uevent netlink socket and, on the controller's
+ * HID bind event, moves the device to stadia_htchub.  There is no timer or
+ * polling.
  *
  * Build for the Hub (static AArch64 Linux userspace binary):
  *   aarch64-linux-gnu-gcc -O2 -static -s -Wall -Wextra \
- *       -o xboxbt-uevent xboxbt_uevent.c
+ *       -o stadia-htchub-uevent stadia_htchub_uevent.c
  */
 
 #define _GNU_SOURCE
@@ -33,15 +34,40 @@
 #include <unistd.h>
 
 #define HID_DEVICES_DIR "/sys/bus/hid/devices"
-#define DRIVER_DIR "/sys/bus/hid/drivers/xboxbt"
-#define DRIVER_NAME "xboxbt"
+#define DRIVER_DIR "/sys/bus/hid/drivers/stadia_htchub"
+#define DRIVER_NAME "stadia_htchub"
 #define MATCH_PREFIX "0005:045E:0B13."
-#define LOCK_PATH "/dev/xboxbt-uevent.lock"
+#ifndef LOCK_PATH
+#define LOCK_PATH "/dev/stadia-htchub-uevent.lock"
+#endif
+/*
+ * Compatibility lock with the frozen v1.3-test10 listener during migration.
+ * The new listener holds both locks, so a manually started old listener and a
+ * new listener cannot both pass their exclusive-lock checks.  The old name is
+ * intentionally retained only for this cross-version exclusion.
+ */
+#ifndef LEGACY_LOCK_PATH
+#define LEGACY_LOCK_PATH "/dev/xboxbt-uevent.lock"
+#endif
+/*
+ * Migration guard: never start the new listener while the legacy HID driver
+ * is still registered.  The normal Magisk path is handled by service.sh; this
+ * check protects a manually started listener as well.
+ */
+#ifndef LEGACY_DRIVER_DIR
+#define LEGACY_DRIVER_DIR "/sys/bus/hid/drivers/xboxbt"
+#endif
 #define UEVENT_BUF_SIZE 16384
 
 static const char *ko_path;
 static const char *busybox_path;
 static int log_fd = -1;
+
+enum lock_result {
+    LOCK_RESULT_ACQUIRED = 0,
+    LOCK_RESULT_BUSY = 1,
+    LOCK_RESULT_ERROR = -1,
+};
 
 static void log_msg(const char *fmt, ...)
 {
@@ -65,7 +91,7 @@ static void log_msg(const char *fmt, ...)
     vsnprintf(body, sizeof(body), fmt, ap);
     va_end(ap);
 
-    n = snprintf(line, sizeof(line), "[%s] xboxbt-uevent: %s\n", stamp, body);
+    n = snprintf(line, sizeof(line), "[%s] stadia-htchub-uevent: %s\n", stamp, body);
     if (n <= 0)
         return;
     if ((size_t)n >= sizeof(line))
@@ -73,6 +99,40 @@ static void log_msg(const char *fmt, ...)
 
     while (write(log_fd, line, (size_t)n) < 0 && errno == EINTR)
         ;
+}
+
+/*
+ * Acquire one exclusive, non-blocking flock.  On failure the opened fd is
+ * released before returning; callers must not perform any HID operation until
+ * every required lock has been acquired.
+ */
+static int acquire_exclusive_lock(const char *path, int *lock_fd_out)
+{
+    int fd;
+    int saved_errno;
+
+    *lock_fd_out = -1;
+    fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0) {
+        saved_errno = errno;
+        log_msg("cannot open lock %s: %s", path, strerror(saved_errno));
+        return LOCK_RESULT_ERROR;
+    }
+
+    if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+        saved_errno = errno;
+        if (saved_errno == EWOULDBLOCK) {
+            log_msg("another listener is already running; exiting");
+            close(fd);
+            return LOCK_RESULT_BUSY;
+        }
+        log_msg("cannot lock %s: %s", path, strerror(saved_errno));
+        close(fd);
+        return LOCK_RESULT_ERROR;
+    }
+
+    *lock_fd_out = fd;
+    return LOCK_RESULT_ACQUIRED;
 }
 
 static bool path_exists(const char *path)
@@ -207,12 +267,12 @@ static void rebind_device(const char *id, const char *source)
             log_msg("cannot read %s: %s", ko_path, strerror(errno));
             return;
         }
-        log_msg("loading xboxbt.ko");
+        log_msg("loading stadia_htchub.ko");
         if (run_insmod() != 0 || !path_exists(DRIVER_DIR)) {
-            log_msg("xboxbt is not available; leaving controller on its current driver");
+            log_msg("stadia_htchub is not available; leaving controller on its current driver");
             return;
         }
-        log_msg("xboxbt loaded");
+        log_msg("stadia_htchub loaded");
     }
 
     if (!path_exists(dev_path))
@@ -245,7 +305,7 @@ static void rebind_device(const char *id, const char *source)
     if (write_sysfs(bind_path, value) != 0) {
         int bind_errno = errno;
 
-        log_msg("cannot bind %s to xboxbt: %s", id, strerror(bind_errno));
+        log_msg("cannot bind %s to stadia_htchub: %s", id, strerror(bind_errno));
         if (previous_driver[0] != '\0' && path_exists(dev_path)) {
             char restore_path[256];
 
@@ -260,7 +320,7 @@ static void rebind_device(const char *id, const char *source)
         return;
     }
 
-    log_msg("bound %s to xboxbt", id);
+    log_msg("bound %s to stadia_htchub", id);
 }
 
 static void scan_existing_controllers(void)
@@ -383,13 +443,16 @@ static int open_uevent_socket(void)
 
 int main(int argc, char **argv)
 {
+    int legacy_lock_fd = -1;
     int lock_fd = -1;
     int fd = -1;
+    int lock_result;
+    int status = 1;
     char buf[UEVENT_BUF_SIZE];
 
     if (argc < 3) {
         fprintf(stderr,
-                "Usage: %s <xboxbt.ko> <log> [busybox-with-insmod]\n",
+                "Usage: %s <stadia_htchub.ko> <log> [busybox-with-insmod]\n",
                 argv[0]);
         return 2;
     }
@@ -406,30 +469,49 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    lock_fd = open(LOCK_PATH, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    if (lock_fd >= 0 && flock(lock_fd, LOCK_EX | LOCK_NB) != 0) {
-        if (errno == EWOULDBLOCK) {
-            log_msg("another listener is already running; exiting");
-            close(lock_fd);
-            close(log_fd);
-            return 0;
-        }
-        log_msg("warning: cannot lock %s: %s", LOCK_PATH, strerror(errno));
+    /*
+     * Lock order is fixed: legacy compatibility lock first, then the new
+     * single-instance lock.  The frozen old listener only knows the legacy
+     * path, so holding it prevents an old listener from starting while this
+     * one is alive; conversely, if the old listener already holds it, this
+     * instance exits normally without touching the primary lock or HID.
+     */
+    lock_result = acquire_exclusive_lock(LEGACY_LOCK_PATH, &legacy_lock_fd);
+    if (lock_result != LOCK_RESULT_ACQUIRED) {
+        if (lock_result == LOCK_RESULT_BUSY)
+            status = 0;
+        close(log_fd);
+        return status;
+    }
+
+    lock_result = acquire_exclusive_lock(LOCK_PATH, &lock_fd);
+    if (lock_result != LOCK_RESULT_ACQUIRED) {
+        if (lock_result == LOCK_RESULT_BUSY)
+            status = 0;
+        close(legacy_lock_fd);
+        close(log_fd);
+        return status;
+    }
+
+    if (path_exists(LEGACY_DRIVER_DIR)) {
+        log_msg("legacy driver xboxbt is still registered at %s; refusing to start",
+                LEGACY_DRIVER_DIR);
+        goto out;
     }
 
     if (access(ko_path, R_OK) != 0) {
         log_msg("cannot read %s: %s", ko_path, strerror(errno));
-        return 1;
+        goto out;
     }
     if (access(busybox_path, X_OK) != 0) {
         log_msg("cannot execute %s: %s", busybox_path, strerror(errno));
-        return 1;
+        goto out;
     }
 
     fd = open_uevent_socket();
     if (fd < 0) {
         log_msg("cannot open kernel uevent listener: %s", strerror(errno));
-        return 1;
+        goto out;
     }
 
     log_msg("listener started (pid=%ld)", (long)getpid());
@@ -462,9 +544,13 @@ int main(int argc, char **argv)
         handle_uevent(buf, (size_t)len);
     }
 
-    close(fd);
+out:
+    if (fd >= 0)
+        close(fd);
     if (lock_fd >= 0)
         close(lock_fd);
+    if (legacy_lock_fd >= 0)
+        close(legacy_lock_fd);
     close(log_fd);
-    return 1;
+    return status;
 }

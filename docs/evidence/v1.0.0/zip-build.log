@@ -1,0 +1,13 @@
+zip written: dist/stadia-xbox-htchub-driver-v1.0.0.zip
+size: 434387
+sha256: ec7aaa011630a0b636c9cad691882c38fdf68443ddea9b02bc4d6af3020db3b4
+module.prop  size=240  mode=0o644
+customize.sh  size=837  mode=0o755
+service.sh  size=1988  mode=0o755
+uninstall.sh  size=451  mode=0o755
+migration_lib.sh  size=13607  mode=0o644
+stadia-htchub-uevent  size=729128  mode=0o755
+README.md  size=4390  mode=0o644
+stadia_htchub.ko  size=358520  mode=0o644
+META-INF/com/google/android/update-binary  size=611  mode=0o755
+META-INF/com/google/android/updater-script  size=8  mode=0o644

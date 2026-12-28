@@ -1,0 +1,38 @@
+collected_at_utc=2026-12-28T03:43:48Z
+builder=build-host
+worktree=/srv/build/htc5g-hub-rumble/v1.0.0-dev
+kernel_source_commit=8cef11560383a651a115590fef44fe28201f4e46
+kernel_version=4.14.83-perf-gd2779062ad3c
+=== HTC config selected values ===
+CONFIG_LOCALVERSION="-perf-gd2779062ad3c"
+# CONFIG_LOCALVERSION_AUTO is not set
+CONFIG_MODVERSIONS=y
+CONFIG_HZ_100=y
+CONFIG_HZ=100
+# CONFIG_BT_HIDP is not set
+# CONFIG_INPUT_FF_MEMLESS is not set
+# CONFIG_HIDRAW is not set
+CONFIG_UHID=y
+CONFIG_HID_GENERIC=y
+CONFIG_HID_MICROSOFT=y
+=== compiler versions ===
+Android (4691093 based on r316199) clang version 6.0.2 (https://android.googlesource.com/toolchain/clang 183abd29fc496f55536e7d904e0abae47888fc7f) (https://android.googlesource.com/toolchain/llvm 34361f192e41ed6e4e8f9aca80a4ea7e9856f327) (based on LLVM 6.0.2svn)
+aarch64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+gcc (Debian 14.2.0-19) 14.2.0
+Python 3.15.3
+=== driver build command ===
+make -C kernel O=/srv/build/htc5g-hub-rumble/out M=/srv/build/htc5g-hub-rumble/module-v1.0.0 ARCH=arm64 CROSS_COMPILE="$CROSS_COMPILE" CC="$CC" modules
+=== listener build command ===
+aarch64-linux-gnu-gcc -O2 -static -s -Wall -Wextra -Werror -o v1.0.0-artifacts/stadia-htchub-uevent v1.0.0-dev/src/stadia_htchub_uevent.c
+=== source build inputs used for driver ===
+9b4ea5cdcb512b96c84f7b7c1f2816f9e86d5aa63171a2b83d99089b72cf748d  /srv/build/htc5g-hub-rumble/module-v1.0.0/Makefile
+e461801d2aa2dc123a919ef17db7f3607da9e98673e32dac72c5df77a63d9a2b  /srv/build/htc5g-hub-rumble/module-v1.0.0/stadia_htchub_hid.c
+817c50809bb1002b42e177bb9f6e7a476e20ebb11c2e9617457555852203f58f  /srv/build/htc5g-hub-rumble/module-v1.0.0/ff-memless.c
+=== artifacts ===
+ec7aaa011630a0b636c9cad691882c38fdf68443ddea9b02bc4d6af3020db3b4  /srv/build/htc5g-hub-rumble/v1.0.0-dev/dist/stadia-xbox-htchub-driver-v1.0.0.zip
+745dbaea4f25bb78557d0c69938d9c77c1a8cb44860af07bcd1a809992d0d483  /srv/build/htc5g-hub-rumble/v1.0.0-dev/module/stadia_htchub.ko
+49586ee83d6defc6173ff7698a0707ac782f5b22a1c8a8089aca3138479ab352  /srv/build/htc5g-hub-rumble/v1.0.0-dev/module/stadia-htchub-uevent
+=== listener file ===
+/srv/build/htc5g-hub-rumble/v1.0.0-dev/module/stadia-htchub-uevent: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, BuildID[sha1]=4c77c08efec23200532419ab6ae78d28fb2add56, for GNU/Linux 3.7.0, stripped
+=== module file ===
+/srv/build/htc5g-hub-rumble/v1.0.0-dev/module/stadia_htchub.ko: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), BuildID[sha1]=361d6d0abec7176bfc12537c665e9680cced18c5, with debug_info, not stripped

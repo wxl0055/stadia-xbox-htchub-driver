@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /*
- * Host-only model of the proposed xboxbt state machine.
+ * Host-only model of the proposed stadia_htchub state machine.
  *
  * This is NOT kernel code and does not model HID/Bluetooth transport internals.
  * It models the lock-protected requested/submitted/stopping state, a

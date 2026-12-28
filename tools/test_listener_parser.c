@@ -1,13 +1,13 @@
 /*
- * Host-side parser tests for xboxbt-uevent.
+ * Host-side parser tests for stadia_htchub-uevent.
  *
  * Build/run on the Linux builder:
  *   gcc -O2 -Wall -Wextra -o /tmp/test-listener-parser test_listener_parser.c
  *   /tmp/test-listener-parser
  */
 
-#define main xboxbt_listener_main
-#include "../src/xboxbt_uevent.c"
+#define main stadia_htchub_listener_main
+#include "../src/stadia_htchub_uevent.c"
 #undef main
 
 #include <assert.h>

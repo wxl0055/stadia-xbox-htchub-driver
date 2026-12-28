@@ -17,19 +17,19 @@
 #include <linux/spinlock.h>
 #include <linux/workqueue.h>
 
-#define XBOXBT_VENDOR_ID		0x045e
-#define XBOXBT_PRODUCT_ID		0x0b13
+#define STADIA_HTCHUB_VENDOR_ID		0x045e
+#define STADIA_HTCHUB_PRODUCT_ID		0x0b13
 
-#define XBOXBT_FF_REPORT_ID		0x03
-#define XBOXBT_FF_ENABLE_WEAK		BIT(0)
-#define XBOXBT_FF_ENABLE_STRONG		BIT(1)
+#define STADIA_HTCHUB_FF_REPORT_ID		0x03
+#define STADIA_HTCHUB_FF_ENABLE_WEAK		BIT(0)
+#define STADIA_HTCHUB_FF_ENABLE_STRONG		BIT(1)
 
 /*
  * Standard Bluetooth Xbox output report, report ID 3, nine bytes:
  *   [id, enable, lt, rt, strong, weak, duration, start_delay, loop]
  * The two trigger fields are left at zero.
  */
-struct xboxbt_ff_report {
+struct stadia_htchub_ff_report {
 	__u8 report_id;
 	__u8 enable;
 	__u8 magnitude[4];
@@ -38,7 +38,7 @@ struct xboxbt_ff_report {
 	__u8 loop_count;
 } __packed;
 
-struct xboxbt_data {
+struct stadia_htchub_data {
 	struct hid_device *hdev;
 	struct input_dev *input;
 	struct work_struct ff_worker;
@@ -56,7 +56,7 @@ struct xboxbt_data {
 	__u8 requested_weak;
 	__u8 host_last_submitted_strong;
 	__u8 host_last_submitted_weak;
-	struct xboxbt_ff_report *report;
+	struct stadia_htchub_ff_report *report;
 	spinlock_t lock;
 	bool output_may_be_active;
 	bool dirty;
@@ -67,7 +67,7 @@ struct xboxbt_data {
  * Declared here because the HTC kernel has CONFIG_INPUT_FF_MEMLESS=n.
  * The implementation is linked into this module from ff-memless.c.
  */
-int xboxbt_ff_create_memless(struct input_dev *dev, void *data,
+int stadia_htchub_ff_create_memless(struct input_dev *dev, void *data,
 		int (*play_effect)(struct input_dev *, void *,
 				   struct ff_effect *));
 
@@ -75,15 +75,16 @@ int xboxbt_ff_create_memless(struct input_dev *dev, void *data,
  * Submit one report to HID core. Return 0 when HID core accepted the host-side
  * submission, not when the Bluetooth controller confirmed motor execution.
  */
-static int xboxbt_send_ff(struct xboxbt_data *data, __u8 strong, __u8 weak)
+static int stadia_htchub_send_ff(struct stadia_htchub_data *data, __u8 strong,
+				 __u8 weak)
 {
-	struct xboxbt_ff_report *report = data->report;
+	struct stadia_htchub_ff_report *report = data->report;
 	int ret;
 
 	memset(report, 0, sizeof(*report));
-	report->report_id = XBOXBT_FF_REPORT_ID;
-	report->enable = XBOXBT_FF_ENABLE_WEAK |
-			 XBOXBT_FF_ENABLE_STRONG;
+	report->report_id = STADIA_HTCHUB_FF_REPORT_ID;
+	report->enable = STADIA_HTCHUB_FF_ENABLE_WEAK |
+			 STADIA_HTCHUB_FF_ENABLE_STRONG;
 	report->magnitude[2] = strong;
 	report->magnitude[3] = weak;
 	report->duration_10ms = 0xff;
@@ -99,10 +100,10 @@ static int xboxbt_send_ff(struct xboxbt_data *data, __u8 strong, __u8 weak)
 	return 0;
 }
 
-static void xboxbt_ff_worker(struct work_struct *work)
+static void stadia_htchub_ff_worker(struct work_struct *work)
 {
-	struct xboxbt_data *data = container_of(work, struct xboxbt_data,
-						ff_worker);
+	struct stadia_htchub_data *data =
+		container_of(work, struct stadia_htchub_data, ff_worker);
 	unsigned long flags;
 
 	for (;;) {
@@ -122,7 +123,7 @@ static void xboxbt_ff_worker(struct work_struct *work)
 			data->output_may_be_active = true;
 		spin_unlock_irqrestore(&data->lock, flags);
 
-		ret = xboxbt_send_ff(data, strong, weak);
+		ret = stadia_htchub_send_ff(data, strong, weak);
 
 		spin_lock_irqsave(&data->lock, flags);
 		if (ret >= 0) {
@@ -134,11 +135,11 @@ static void xboxbt_ff_worker(struct work_struct *work)
 	}
 }
 
-static int xboxbt_play_effect(struct input_dev *dev, void *data,
+static int stadia_htchub_play_effect(struct input_dev *dev, void *data,
 			      struct ff_effect *effect)
 {
 	struct hid_device *hdev;
-	struct xboxbt_data *xboxbt;
+	struct stadia_htchub_data *stadia_htchub;
 	unsigned long flags;
 
 	(void)data;
@@ -150,34 +151,34 @@ static int xboxbt_play_effect(struct input_dev *dev, void *data,
 	if (!hdev)
 		return 0;
 
-	xboxbt = hid_get_drvdata(hdev);
-	if (!xboxbt)
+	stadia_htchub = hid_get_drvdata(hdev);
+	if (!stadia_htchub)
 		return 0;
 
-	spin_lock_irqsave(&xboxbt->lock, flags);
-	if (xboxbt->stopping) {
-		spin_unlock_irqrestore(&xboxbt->lock, flags);
+	spin_lock_irqsave(&stadia_htchub->lock, flags);
+	if (stadia_htchub->stopping) {
+		spin_unlock_irqrestore(&stadia_htchub->lock, flags);
 		return 0;
 	}
 
 	/* The Bluetooth report uses 0..100 for each motor. */
-	xboxbt->requested_strong =
+	stadia_htchub->requested_strong =
 		(u32)effect->u.rumble.strong_magnitude * 100 / U16_MAX;
-	xboxbt->requested_weak =
+	stadia_htchub->requested_weak =
 		(u32)effect->u.rumble.weak_magnitude * 100 / U16_MAX;
-	xboxbt->dirty = true;
+	stadia_htchub->dirty = true;
 
-	schedule_work(&xboxbt->ff_worker);
-	spin_unlock_irqrestore(&xboxbt->lock, flags);
+	schedule_work(&stadia_htchub->ff_worker);
+	spin_unlock_irqrestore(&stadia_htchub->lock, flags);
 	return 0;
 }
 
-static int xboxbt_input_configured(struct hid_device *hdev,
+static int stadia_htchub_input_configured(struct hid_device *hdev,
 				   struct hid_input *hidinput)
 {
-	struct xboxbt_data *data = hid_get_drvdata(hdev);
+	struct stadia_htchub_data *data = hid_get_drvdata(hdev);
 	struct input_dev *input = hidinput->input;
-	struct xboxbt_ff_report *report;
+	struct stadia_htchub_ff_report *report;
 	int ret;
 
 	if (!data || data->input)
@@ -196,7 +197,7 @@ static int xboxbt_input_configured(struct hid_device *hdev,
 	}
 
 	spin_lock_init(&data->lock);
-	INIT_WORK(&data->ff_worker, xboxbt_ff_worker);
+	INIT_WORK(&data->ff_worker, stadia_htchub_ff_worker);
 
 	input_set_capability(input, EV_FF, FF_RUMBLE);
 	/*
@@ -204,7 +205,8 @@ static int xboxbt_input_configured(struct hid_device *hdev,
 	 * destroy callback. Pass NULL and retrieve our HID data from the HID
 	 * device instead, so the driver's lifetime stays owned by devres.
 	 */
-	ret = xboxbt_ff_create_memless(input, NULL, xboxbt_play_effect);
+	ret = stadia_htchub_ff_create_memless(input, NULL,
+					      stadia_htchub_play_effect);
 	if (ret) {
 		input_put_device(input);
 		return ret;
@@ -227,7 +229,7 @@ static int xboxbt_input_configured(struct hid_device *hdev,
  * the input device alive after that unwind, so destroy its FF state while this
  * module is still loaded and then drop the reference.
  */
-static void xboxbt_cleanup_failed_probe(struct xboxbt_data *data)
+static void stadia_htchub_cleanup_failed_probe(struct stadia_htchub_data *data)
 {
 	struct input_dev *input;
 	unsigned long flags;
@@ -251,10 +253,10 @@ static void xboxbt_cleanup_failed_probe(struct xboxbt_data *data)
 	input_put_device(input);
 }
 
-static int xboxbt_probe(struct hid_device *hdev,
+static int stadia_htchub_probe(struct hid_device *hdev,
 			const struct hid_device_id *id)
 {
-	struct xboxbt_data *data;
+	struct stadia_htchub_data *data;
 	int ret;
 
 	data = devm_kzalloc(&hdev->dev, sizeof(*data), GFP_KERNEL);
@@ -271,7 +273,7 @@ static int xboxbt_probe(struct hid_device *hdev,
 
 	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
 	if (ret) {
-		xboxbt_cleanup_failed_probe(data);
+		stadia_htchub_cleanup_failed_probe(data);
 		hid_err(hdev, "hw start failed: %d\n", ret);
 		return ret;
 	}
@@ -279,9 +281,9 @@ static int xboxbt_probe(struct hid_device *hdev,
 	return 0;
 }
 
-static void xboxbt_remove(struct hid_device *hdev)
+static void stadia_htchub_remove(struct hid_device *hdev)
 {
-	struct xboxbt_data *data = hid_get_drvdata(hdev);
+	struct stadia_htchub_data *data = hid_get_drvdata(hdev);
 	unsigned long flags;
 	bool send_stop = false;
 
@@ -319,7 +321,7 @@ static void xboxbt_remove(struct hid_device *hdev)
 		 */
 		hid_info(hdev, "remove: send stop report=%d\n", send_stop);
 		if (send_stop) {
-			int ret = xboxbt_send_ff(data, 0, 0);
+			int ret = stadia_htchub_send_ff(data, 0, 0);
 
 			if (ret >= 0) {
 				spin_lock_irqsave(&data->lock, flags);
@@ -349,47 +351,47 @@ static void xboxbt_remove(struct hid_device *hdev)
 	}
 }
 
-static const struct hid_device_id xboxbt_devices[] = {
-	{ HID_BLUETOOTH_DEVICE(XBOXBT_VENDOR_ID, XBOXBT_PRODUCT_ID) },
+static const struct hid_device_id stadia_htchub_devices[] = {
+	{ HID_BLUETOOTH_DEVICE(STADIA_HTCHUB_VENDOR_ID, STADIA_HTCHUB_PRODUCT_ID) },
 	{ }
 };
-MODULE_DEVICE_TABLE(hid, xboxbt_devices);
+MODULE_DEVICE_TABLE(hid, stadia_htchub_devices);
 
-static struct hid_driver xboxbt_driver = {
-	.name = "xboxbt",
-	.id_table = xboxbt_devices,
-	.probe = xboxbt_probe,
-	.remove = xboxbt_remove,
-	.input_configured = xboxbt_input_configured,
+static struct hid_driver stadia_htchub_driver = {
+	.name = "stadia_htchub",
+	.id_table = stadia_htchub_devices,
+	.probe = stadia_htchub_probe,
+	.remove = stadia_htchub_remove,
+	.input_configured = stadia_htchub_input_configured,
 };
 
-#ifdef XBOXBT_DIAG
+#ifdef STADIA_HTCHUB_DIAG
 /*
  * Diagnostic build only. This keeps the real driver code but logs around
  * hid_register_driver(), so an insmod failure can be attributed to the
  * loader or to driver registration.
  */
-static int __init xboxbt_diag_init(void)
+static int __init stadia_htchub_diag_init(void)
 {
 	int ret;
 
-	pr_info("xboxbt: DIAG init entered hid_register_driver\n");
-	ret = hid_register_driver(&xboxbt_driver);
-	pr_info("xboxbt: DIAG hid_register_driver returned %d\n", ret);
+	pr_info("stadia_htchub: DIAG init entered hid_register_driver\n");
+	ret = hid_register_driver(&stadia_htchub_driver);
+	pr_info("stadia_htchub: DIAG hid_register_driver returned %d\n", ret);
 	return ret;
 }
 
-static void __exit xboxbt_diag_exit(void)
+static void __exit stadia_htchub_diag_exit(void)
 {
-	pr_info("xboxbt: DIAG exit entered hid_unregister_driver\n");
-	hid_unregister_driver(&xboxbt_driver);
-	pr_info("xboxbt: DIAG exit finished\n");
+	pr_info("stadia_htchub: DIAG exit entered hid_unregister_driver\n");
+	hid_unregister_driver(&stadia_htchub_driver);
+	pr_info("stadia_htchub: DIAG exit finished\n");
 }
 
-module_init(xboxbt_diag_init);
-module_exit(xboxbt_diag_exit);
+module_init(stadia_htchub_diag_init);
+module_exit(stadia_htchub_diag_exit);
 #else
-module_hid_driver(xboxbt_driver);
+module_hid_driver(stadia_htchub_driver);
 #endif
 
 MODULE_LICENSE("GPL");

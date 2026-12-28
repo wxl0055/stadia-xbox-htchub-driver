@@ -1,7 +1,7 @@
 # Host-only state machine and ownership models
 
 These files are sandboxed verification models, not kernel code. They do not
-compile or execute `src/xboxbt_hid.c`, and they do not test real workqueues,
+compile or execute `src/stadia_htchub_hid.c`, and they do not test real workqueues,
 HID transport, input teardown, or Bluetooth.
 
 - `model/xb_model.c` models requested / host-submitted / output-may-be-active /

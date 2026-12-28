@@ -67,7 +67,7 @@ static void input_alloc(struct sim_input *in)
 
 static void driver_input_get(struct sim_input *in)
 {
-	/* input_get_device() in xboxbt_input_configured(). */
+	/* input_get_device() in stadia_htchub_input_configured(). */
 	if (in->allocated)
 		in->refs++;
 }
@@ -187,7 +187,7 @@ static void devres_release(struct sim *s)
 }
 
 /*
- * Draft xboxbt_cleanup_failed_probe(): cancels work and destroys FF before
+ * Draft stadia_htchub_cleanup_failed_probe(): cancels work and destroys FF before
  * dropping the extra input reference. It intentionally sends no HID report.
  */
 static void draft_cleanup_failed_probe(struct sim *s)
@@ -259,7 +259,7 @@ static void setup_second_input_failure(struct sim *s)
 	/* First input was registered; the second input fails registration. */
 	sim_input_register_ok(&s->first);
 	input_alloc(&s->second);
-	/* xboxbt_input_configured() returns early for a second hidinput. */
+	/* stadia_htchub_input_configured() returns early for a second hidinput. */
 	/* Second registration failed: registered stays false. */
 	hidinput_unwind(s);
 }
@@ -299,7 +299,7 @@ static void test_draft_probe_cleanup_releases_input_and_ff(void)
 	CHECK(s.first.ff_alive);
 	CHECK(s.data_input_published);
 
-	/* The draft calls this from xboxbt_probe() before returning the error. */
+	/* The draft calls this from stadia_htchub_probe() before returning the error. */
 	draft_cleanup_failed_probe(&s);
 	CHECK(s.first.refs == 0);
 	CHECK(!s.first.allocated);
@@ -396,7 +396,7 @@ static void test_report_allocation_failure_releases_extra_ref(void)
 	s.report_allocated = false; /* devm_kzalloc() failed */
 	input_alloc(&s.first);
 	driver_input_get(&s.first);
-	/* Error path in xboxbt_input_configured(): input_put_device(). */
+	/* Error path in stadia_htchub_input_configured(): input_put_device(). */
 	input_put(&s.first);
 	CHECK(s.first.refs == 1);
 	CHECK(!s.first.ff_alive);
@@ -423,7 +423,7 @@ static void test_ff_create_failure_releases_extra_ref(void)
 	s.report_allocated = true;
 	input_alloc(&s.first);
 	driver_input_get(&s.first);
-	/* xboxbt_ff_create_memless() failed; no FF is published. */
+	/* stadia_htchub_ff_create_memless() failed; no FF is published. */
 	input_put(&s.first);
 	CHECK(s.first.refs == 1);
 	CHECK(!s.first.ff_alive);

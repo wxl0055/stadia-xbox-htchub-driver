@@ -519,12 +519,12 @@ static void ml_ff_destroy(struct ff_device *ff)
 }
 
 /**
- * xboxbt_ff_create_memless() - create memoryless force-feedback device
+ * stadia_htchub_ff_create_memless() - create memoryless force-feedback device
  * @dev: input device supporting force-feedback
  * @data: driver-specific data to be passed into @play_effect
  * @play_effect: driver-specific method for playing FF effect
  */
-int xboxbt_ff_create_memless(struct input_dev *dev, void *data,
+int stadia_htchub_ff_create_memless(struct input_dev *dev, void *data,
 		int (*play_effect)(struct input_dev *, void *, struct ff_effect *))
 {
 	struct ml_device *ml;

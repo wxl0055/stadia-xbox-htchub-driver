@@ -1,0 +1,4 @@
+new module: /srv/build/htc5g-hub-rumble/module-v1.0.0/stadia_htchub.ko
+name=stadia_htchub depends='' alias=hid:b0005g*v0000045Ep00000B13
+vermagic=4.14.83-perf-gd2779062ad3c SMP preempt mod_unload modversions aarch64
+undefined_symbols=36 rc1=36 diff=0; versions=37 rc1=37 diff=0; all_crcs_match_Module.symvers=True

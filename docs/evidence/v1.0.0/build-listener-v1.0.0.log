@@ -1,0 +1,12 @@
+command: aarch64-linux-gnu-gcc -O2 -static -s -Wall -Wextra -Werror -o /tmp/stadia-listener-rebuild-v1.0.0 /srv/build/htc5g-hub-rumble/v1.0.0-dev/src/stadia_htchub_uevent.c
+compiler: aarch64-linux-gnu-gcc (Debian 14.2.0-19) 14.2.0
+exit_code=0
+stdout_stderr_bytes=0
+sha256_rebuilt=49586ee83d6defc6173ff7698a0707ac782f5b22a1c8a8089aca3138479ab352
+sha256_worktree=49586ee83d6defc6173ff7698a0707ac782f5b22a1c8a8089aca3138479ab352
+byte_identical_to_worktree=yes
+/tmp/stadia-listener-rebuild-v1.0.0: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, BuildID[sha1]=4c77c08efec23200532419ab6ae78d28fb2add56, for GNU/Linux 3.7.0, stripped
+/dev/stadia-htchub-uevent.lock
+/dev/xboxbt-uevent.lock
+/sys/bus/hid/drivers/stadia_htchub
+/sys/bus/hid/drivers/xboxbt
