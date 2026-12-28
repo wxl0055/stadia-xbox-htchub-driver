@@ -1,0 +1,266 @@
+﻿diff --git a/src/xboxbt_hid.c b/src/xboxbt_hid.c
+index afdf506..33026e0 100644
+--- a/src/xboxbt_hid.c
++++ b/src/xboxbt_hid.c
+@@ -42,10 +42,24 @@ struct xboxbt_data {
+ 	struct hid_device *hdev;
+ 	struct input_dev *input;
+ 	struct work_struct ff_worker;
+-	__u8 strong;
+-	__u8 weak;
++	/*
++	 * All fields below are protected by lock.
++	 *
++	 * requested_* is the latest FF request, not necessarily on the wire.
++	 * host_last_submitted_* is only the last report successfully submitted
++	 * to HID core; it is not an acknowledgement from the controller.
++	 * output_may_be_active is deliberately conservative: a failed submit of a
++	 * nonzero report keeps it true until a zero report is successfully
++	 * submitted.
++	 */
++	__u8 requested_strong;
++	__u8 requested_weak;
++	__u8 host_last_submitted_strong;
++	__u8 host_last_submitted_weak;
+ 	struct xboxbt_ff_report *report;
+ 	spinlock_t lock;
++	bool output_may_be_active;
++	bool dirty;
+ 	bool stopping;
+ };
+ 
+@@ -57,7 +71,11 @@ int xboxbt_ff_create_memless(struct input_dev *dev, void *data,
+ 		int (*play_effect)(struct input_dev *, void *,
+ 				   struct ff_effect *));
+ 
+-static void xboxbt_send_ff(struct xboxbt_data *data)
++/*
++ * Submit one report to HID core. Return 0 when HID core accepted the host-side
++ * submission, not when the Bluetooth controller confirmed motor execution.
++ */
++static int xboxbt_send_ff(struct xboxbt_data *data, __u8 strong, __u8 weak)
+ {
+ 	struct xboxbt_ff_report *report = data->report;
+ 	int ret;
+@@ -66,24 +84,54 @@ static void xboxbt_send_ff(struct xboxbt_data *data)
+ 	report->report_id = XBOXBT_FF_REPORT_ID;
+ 	report->enable = XBOXBT_FF_ENABLE_WEAK |
+ 			 XBOXBT_FF_ENABLE_STRONG;
+-	report->magnitude[2] = data->strong;
+-	report->magnitude[3] = data->weak;
++	report->magnitude[2] = strong;
++	report->magnitude[3] = weak;
+ 	report->duration_10ms = 0xff;
+ 	report->start_delay_10ms = 0;
+ 	report->loop_count = 0xff;
+ 
+ 	ret = hid_hw_output_report(data->hdev, (__u8 *)report,
+ 				   sizeof(*report));
+-	if (ret < 0)
++	if (ret < 0) {
+ 		hid_warn(data->hdev, "failed to send rumble report: %d\n", ret);
++		return ret;
++	}
++	return 0;
+ }
+ 
+ static void xboxbt_ff_worker(struct work_struct *work)
+ {
+ 	struct xboxbt_data *data = container_of(work, struct xboxbt_data,
+ 						ff_worker);
++	unsigned long flags;
++
++	for (;;) {
++		__u8 strong, weak;
++		int ret;
++
++		spin_lock_irqsave(&data->lock, flags);
++		if (data->stopping || !data->dirty) {
++			spin_unlock_irqrestore(&data->lock, flags);
++			return;
++		}
++
++		strong = data->requested_strong;
++		weak = data->requested_weak;
++		data->dirty = false;
++		if (strong || weak)
++			data->output_may_be_active = true;
++		spin_unlock_irqrestore(&data->lock, flags);
++
++		ret = xboxbt_send_ff(data, strong, weak);
+ 
+-	xboxbt_send_ff(data);
++		spin_lock_irqsave(&data->lock, flags);
++		if (ret >= 0) {
++			data->host_last_submitted_strong = strong;
++			data->host_last_submitted_weak = weak;
++			data->output_may_be_active = strong || weak;
++		}
++		spin_unlock_irqrestore(&data->lock, flags);
++	}
+ }
+ 
+ static int xboxbt_play_effect(struct input_dev *dev, void *data,
+@@ -113,10 +161,11 @@ static int xboxbt_play_effect(struct input_dev *dev, void *data,
+ 	}
+ 
+ 	/* The Bluetooth report uses 0..100 for each motor. */
+-	xboxbt->strong = (u32)effect->u.rumble.strong_magnitude * 100 /
+-			 U16_MAX;
+-	xboxbt->weak = (u32)effect->u.rumble.weak_magnitude * 100 /
+-		       U16_MAX;
++	xboxbt->requested_strong =
++		(u32)effect->u.rumble.strong_magnitude * 100 / U16_MAX;
++	xboxbt->requested_weak =
++		(u32)effect->u.rumble.weak_magnitude * 100 / U16_MAX;
++	xboxbt->dirty = true;
+ 
+ 	schedule_work(&xboxbt->ff_worker);
+ 	spin_unlock_irqrestore(&xboxbt->lock, flags);
+@@ -128,9 +177,10 @@ static int xboxbt_input_configured(struct hid_device *hdev,
+ {
+ 	struct xboxbt_data *data = hid_get_drvdata(hdev);
+ 	struct input_dev *input = hidinput->input;
++	struct xboxbt_ff_report *report;
+ 	int ret;
+ 
+-	if (!data || data->report)
++	if (!data || data->input)
+ 		return 0;
+ 
+ 	if (list_first_entry(&hdev->inputs, struct hid_input, list) !=
+@@ -138,12 +188,10 @@ static int xboxbt_input_configured(struct hid_device *hdev,
+ 		return 0;
+ 
+ 	data->hdev = hdev;
+-	data->input = input_get_device(input);
+-	data->report = devm_kzalloc(&hdev->dev, sizeof(*data->report),
+-				    GFP_KERNEL);
+-	if (!data->report) {
+-		input_put_device(data->input);
+-		data->input = NULL;
++	input_get_device(input);
++	report = devm_kzalloc(&hdev->dev, sizeof(*report), GFP_KERNEL);
++	if (!report) {
++		input_put_device(input);
+ 		return -ENOMEM;
+ 	}
+ 
+@@ -158,17 +206,51 @@ static int xboxbt_input_configured(struct hid_device *hdev,
+ 	 */
+ 	ret = xboxbt_ff_create_memless(input, NULL, xboxbt_play_effect);
+ 	if (ret) {
+-		/* devm releases the report allocation on device teardown. */
+-		data->report = NULL;
+-		input_put_device(data->input);
+-		data->input = NULL;
++		input_put_device(input);
+ 		return ret;
+ 	}
+ 
++	/*
++	 * Publish the extra reference and the FF object only after both are
++	 * fully initialized. data->input non-NULL means this driver owns both.
++	 */
++	data->report = report;
++	data->input = input;
+ 	hid_info(hdev, "Xbox Bluetooth rumble enabled\n");
+ 	return 0;
+ }
+ 
++/*
++ * HID core already unwound failed hidinput devices inside hidinput_connect()
++ * and hid_hw_start() already stopped the low-level device on failure. Do not
++ * repeat hid_hw_stop()/hid_disconnect() here. The extra input reference keeps
++ * the input device alive after that unwind, so destroy its FF state while this
++ * module is still loaded and then drop the reference.
++ */
++static void xboxbt_cleanup_failed_probe(struct xboxbt_data *data)
++{
++	struct input_dev *input;
++	unsigned long flags;
++
++	if (!data || !data->input)
++		return;
++
++	spin_lock_irqsave(&data->lock, flags);
++	data->stopping = true;
++	data->requested_strong = 0;
++	data->requested_weak = 0;
++	data->dirty = false;
++	spin_unlock_irqrestore(&data->lock, flags);
++
++	cancel_work_sync(&data->ff_worker);
++
++	input = data->input;
++	data->input = NULL;
++	data->report = NULL;
++	input_ff_destroy(input);
++	input_put_device(input);
++}
++
+ static int xboxbt_probe(struct hid_device *hdev,
+ 			const struct hid_device_id *id)
+ {
+@@ -189,6 +271,7 @@ static int xboxbt_probe(struct hid_device *hdev,
+ 
+ 	ret = hid_hw_start(hdev, HID_CONNECT_DEFAULT);
+ 	if (ret) {
++		xboxbt_cleanup_failed_probe(data);
+ 		hid_err(hdev, "hw start failed: %d\n", ret);
+ 		return ret;
+ 	}
+@@ -205,22 +288,47 @@ static void xboxbt_remove(struct hid_device *hdev)
+ 	if (data) {
+ 		spin_lock_irqsave(&data->lock, flags);
+ 		data->stopping = true;
+-		send_stop = data->strong || data->weak;
+-		data->strong = 0;
+-		data->weak = 0;
++		send_stop = data->requested_strong || data->requested_weak;
++		data->requested_strong = 0;
++		data->requested_weak = 0;
++		data->dirty = false;
+ 		spin_unlock_irqrestore(&data->lock, flags);
+ 	}
+ 
+-	if (data && data->report) {
++	if (data && data->input && data->report) {
+ 		cancel_work_sync(&data->ff_worker);
++
++		/*
++		 * A request may have been zeroed before the worker submitted it.
++		 * Re-read the committed state after cancel_work_sync() has waited
++		 * for any in-flight submit. output_may_be_active is true after a
++		 * nonzero attempt even if that submit returned an error, and stays
++		 * true after a failed zero submit. Only a truly idle driver skips
++		 * the stop report, preserving the test10 host-reboot behavior.
++		 */
++		spin_lock_irqsave(&data->lock, flags);
++		send_stop = send_stop || data->output_may_be_active ||
++			    data->host_last_submitted_strong ||
++			    data->host_last_submitted_weak;
++		spin_unlock_irqrestore(&data->lock, flags);
++
+ 		/*
+ 		 * hid-generic sends no output report on remove. Avoid an
+ 		 * extra zero-magnitude report when the motors are already
+ 		 * idle; an active rumble still gets its normal stop report.
+ 		 */
+ 		hid_info(hdev, "remove: send stop report=%d\n", send_stop);
+-		if (send_stop)
+-			xboxbt_send_ff(data);
++		if (send_stop) {
++			int ret = xboxbt_send_ff(data, 0, 0);
++
++			if (ret >= 0) {
++				spin_lock_irqsave(&data->lock, flags);
++				data->host_last_submitted_strong = 0;
++				data->host_last_submitted_weak = 0;
++				data->output_may_be_active = false;
++				spin_unlock_irqrestore(&data->lock, flags);
++			}
++		}
+ 	}
+ 
+ 	hid_hw_stop(hdev);

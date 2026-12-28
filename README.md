@@ -1,4 +1,14 @@
-# Xbox Bluetooth rumble for HTC 5G Hub
+# Stadia Xbox HtcHub Driver
+
+> **Candidate branch:** `v1.0.0-rc1` (offline build and verification only;
+> **not installed or device-validated**). The historical validated baseline
+> remains `v1.3-test10`, frozen under
+> `HTC5G-Hub/backups/xbox-rumble-v1.3-test10-frozen-20261228/`.
+> The internal driver name `xboxbt` and module ID `xbox_bt_ff_htc` are
+> intentionally unchanged.
+>
+> Candidate engineering report and rollback details:
+> [docs/工程报告-v1.0.0-rc1-20261228.md](<docs/工程报告-v1.0.0-rc1-20261228.md>).
 
 Goal: make the Bluetooth Stadia controller running the v2.3 Xbox firmware
 (`045e:0b13`) expose force feedback on the HTC 5G Hub, so NetherSX2 can bind
@@ -35,10 +45,24 @@ module carries a renamed copy of the Linux 4.14 `ff-memless` helper.
 - registers `EV_FF` / `FF_RUMBLE` in `input_configured`
 - uses the standard nine-byte Bluetooth Xbox output report, report ID `0x03`
 - sends strong/weak magnitudes on a workqueue through `hid_hw_output_report`
-- sends a stop report on driver removal
+- v1.0.0-rc1: uses requested / host-last-submitted / output-may-be-active
+  state to avoid losing a required stop report while keeping the validated
+  v1.3-test10 behavior that a truly idle remove sends no extra report
+- v1.0.0-rc1: adds a probe-only cleanup for the `hid_hw_start()` failure
+  path so the extra input reference and FF object are not leaked
+- v1.0.0-rc1: the worker snapshots all shared state under the same lock used
+  by the FF callback; HID output is submitted outside that lock
+- **host submission is not controller confirmation**: a successful
+  `hid_hw_output_report()` return means the HID core accepted the report,
+  not that the Bluetooth controller acknowledged or executed it
 
 `src/ff-memless.c` is a renamed copy of the Linux 4.14 helper because
 `CONFIG_INPUT_FF_MEMLESS` is disabled in the HTC kernel.
+
+The detailed incident history below belongs to the v1.3-test10 and earlier
+test builds. It is retained for traceability and is not evidence that the
+new v1.0.0-rc1 candidate has been accepted on a Hub. Candidate-specific
+offline verification and limitations are recorded in `docs/`.
 
 ## Build
 

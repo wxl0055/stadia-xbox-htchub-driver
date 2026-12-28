@@ -1,0 +1,3 @@
+make: Entering directory '/srv/build/htc5g-hub-rumble/kernel'
+WARNING: EXPORT symbol "gsi_write_channel_scratch" [vmlinux] version generation failed, symbol will not be versioned.
+make: Leaving directory '/srv/build/htc5g-hub-rumble/kernel'

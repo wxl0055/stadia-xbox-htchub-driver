@@ -1,0 +1,31 @@
+﻿date_utc=2026-12-28T02:02:21Z
+kernel_commit=8cef11560383a651a115590fef44fe28201f4e46
+kernel_make=# SPDX-License-Identifier: GPL-2.0 VERSION = 4 PATCHLEVEL = 14 SUBLEVEL = 83 EXTRAVERSION = 
+kernel_localversion=CONFIG_LOCALVERSION="-perf-gd2779062ad3c"
+config_modversions=CONFIG_MODVERSIONS=y
+config_module_sig=CONFIG_MODULE_SIG=y
+clang_begin
+Android (4691093 based on r316199) clang version 6.0.2 (https://android.googlesource.com/toolchain/clang 183abd29fc496f55536e7d904e0abae47888fc7f) (https://android.googlesource.com/toolchain/llvm 34361f192e41ed6e4e8f9aca80a4ea7e9856f327) (based on LLVM 6.0.2svn)
+Target: x86_64-unknown-linux-gnu
+Thread model: posix
+clang_end
+android_gcc_begin
+real-aarch64-linux-android-gcc (GCC) 4.9.x 20150123 (prerelease)
+Copyright (C) 2014 Free Software Foundation, Inc.
+android_gcc_end
+host_gcc_begin
+gcc (Debian 14.2.0-19) 14.2.0
+host_gcc_end
+test10_modinfo_begin
+
+String dump of section '.modinfo':
+  [     0]  license=GPL
+  [     c]  author=Local HTC 5G Hub adaptation
+  [    2f]  description=Bluetooth Xbox 045e:0b13 rumble driver for HTC 4.14.83
+  [    72]  vermagic=4.14.83-perf-gd2779062ad3c SMP preempt mod_unload modversions aarch64
+  [    c1]  name=xboxbt
+  [    cd]  depends=
+  [    d6]  alias=hid:b0005g*v0000045Ep00000B13
+
+test10_modinfo_end
+

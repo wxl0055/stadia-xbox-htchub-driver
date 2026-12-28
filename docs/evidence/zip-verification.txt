@@ -1,0 +1,23 @@
+zip_testzip=None
+entry_count=8
+entries=module.prop,customize.sh,service.sh,xboxbt-uevent,README.md,xboxbt.ko,META-INF/com/google/android/update-binary,META-INF/com/google/android/updater-script
+module.prop: size=269 mode=0o644 sha256=4c52d9cf0d6a486dbd810c35f6907a24e54fc60f627ad99b1ea44add777accaf matches_worktree=True
+customize.sh: size=330 mode=0o755 sha256=70e2a549de25d765b756c8ddd1b1eef97c36497c3e0f24022d33d757fc472743 matches_worktree=True
+service.sh: size=1215 mode=0o755 sha256=db6f7bb14a2b91b8d7804b996638b1cd704f79f1c701fefe8b3913107366f1ae matches_worktree=True
+xboxbt-uevent: size=729128 mode=0o755 sha256=530c3c08fe1b16e9e56b4234c05563cffbb22faa1aa73fcf1279fcdf281275a8 matches_worktree=True
+README.md: size=5414 mode=0o644 sha256=5b879aeafd29e1a9263ec3099e7050c13cabbe0ee23318ffd32e3983097b2135 matches_worktree=True
+xboxbt.ko: size=358096 mode=0o644 sha256=ecbcca2f2efe560d83d93d7a8b575ecf6d4044b081b885bc4324271ff4f18264 matches_worktree=True
+META-INF/com/google/android/update-binary: size=611 mode=0o755 sha256=b4c882fffba5b85804f6212b1bdf9ca68437e5150dd3a50f869ef115f4af5380 matches_worktree=True
+META-INF/com/google/android/updater-script: size=8 mode=0o644 sha256=d2b8203193a083e43ad076fde01b9c7821e0aa521e1f8077b8628fb1cdb70c60 matches_worktree=True
+zip_sha256=585522ed780cb05a0c0f7f698935a36dabdecd08edf065d18933e4ea6097e2e1
+key_artifact_hashes:
+  module/xboxbt.ko sha256=ecbcca2f2efe560d83d93d7a8b575ecf6d4044b081b885bc4324271ff4f18264
+  module/xboxbt-uevent sha256=530c3c08fe1b16e9e56b4234c05563cffbb22faa1aa73fcf1279fcdf281275a8
+  module/module.prop sha256=4c52d9cf0d6a486dbd810c35f6907a24e54fc60f627ad99b1ea44add777accaf
+  module/README.md sha256=5b879aeafd29e1a9263ec3099e7050c13cabbe0ee23318ffd32e3983097b2135
+  module/service.sh sha256=db6f7bb14a2b91b8d7804b996638b1cd704f79f1c701fefe8b3913107366f1ae
+  module/customize.sh sha256=70e2a549de25d765b756c8ddd1b1eef97c36497c3e0f24022d33d757fc472743
+  src/xboxbt_hid.c sha256=2bd035bf1ab4eeb99fd287c77a407141fff6c1fbfd90c453656de3a719472242
+  src/ff-memless.c sha256=94d6322c52d53052ed71d4ac88ad62a6ff65fa748f94bef6e5eb0acb06737d54
+supervisor entries present=False
+ZIP_VERIFICATION=PASS

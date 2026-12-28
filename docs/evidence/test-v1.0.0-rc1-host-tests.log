@@ -1,0 +1,67 @@
+=== normal host model tests ===
+[PASS] test_normal_nonzero_then_stop
+[PASS] test_pending_zero_then_remove
+[PASS] test_truly_idle_remove_no_report
+[PASS] test_requests_coalesce
+[PASS] test_requests_coalesce_to_zero
+[PASS] test_nonzero_submit_failure_conservative_stop
+[PASS] test_zero_submit_failure_then_remove_retry
+[PASS] test_remove_stop_submit_failure_leaves_unconfirmed_state
+[PASS] test_repeated_zero_stop
+[PASS] test_worker_inflight_nonzero_remove_waits_and_stops
+[PASS] test_worker_inflight_zero_remove_no_extra_stop
+[PASS] test_new_request_during_worker_send
+[PASS] test_concurrent_request_remove_stress
+ALL HOST MODEL TESTS PASSED
+=== probe ownership model tests ===
+[PASS] test_old_probe_leaks_input_and_ff
+[PASS] test_draft_probe_cleanup_releases_input_and_ff
+[PASS] test_old_probe_pending_work_survives_devres_free
+[PASS] test_draft_probe_cleanup_cancels_pending_work_before_devres
+[PASS] test_report_allocation_failure_releases_extra_ref
+[PASS] test_ff_create_failure_releases_extra_ref
+[PASS] test_hid_hw_start_fails_before_input_configured
+[PASS] test_normal_remove_destroys_ff_once_and_drops_extra_ref
+[PASS] test_cleanup_is_idempotent_after_first_publish_cleared
+ALL PROBE OWNERSHIP MODEL TESTS PASSED
+=== ASan+UBSan host model tests ===
+[PASS] test_normal_nonzero_then_stop
+[PASS] test_pending_zero_then_remove
+[PASS] test_truly_idle_remove_no_report
+[PASS] test_requests_coalesce
+[PASS] test_requests_coalesce_to_zero
+[PASS] test_nonzero_submit_failure_conservative_stop
+[PASS] test_zero_submit_failure_then_remove_retry
+[PASS] test_remove_stop_submit_failure_leaves_unconfirmed_state
+[PASS] test_repeated_zero_stop
+[PASS] test_worker_inflight_nonzero_remove_waits_and_stops
+[PASS] test_worker_inflight_zero_remove_no_extra_stop
+[PASS] test_new_request_during_worker_send
+[PASS] test_concurrent_request_remove_stress
+ALL HOST MODEL TESTS PASSED
+[PASS] test_old_probe_leaks_input_and_ff
+[PASS] test_draft_probe_cleanup_releases_input_and_ff
+[PASS] test_old_probe_pending_work_survives_devres_free
+[PASS] test_draft_probe_cleanup_cancels_pending_work_before_devres
+[PASS] test_report_allocation_failure_releases_extra_ref
+[PASS] test_ff_create_failure_releases_extra_ref
+[PASS] test_hid_hw_start_fails_before_input_configured
+[PASS] test_normal_remove_destroys_ff_once_and_drops_extra_ref
+[PASS] test_cleanup_is_idempotent_after_first_publish_cleared
+ALL PROBE OWNERSHIP MODEL TESTS PASSED
+=== TSan host model tests ===
+[PASS] test_normal_nonzero_then_stop
+[PASS] test_pending_zero_then_remove
+[PASS] test_truly_idle_remove_no_report
+[PASS] test_requests_coalesce
+[PASS] test_requests_coalesce_to_zero
+[PASS] test_nonzero_submit_failure_conservative_stop
+[PASS] test_zero_submit_failure_then_remove_retry
+[PASS] test_remove_stop_submit_failure_leaves_unconfirmed_state
+[PASS] test_repeated_zero_stop
+[PASS] test_worker_inflight_nonzero_remove_waits_and_stops
+[PASS] test_worker_inflight_zero_remove_no_extra_stop
+[PASS] test_new_request_during_worker_send
+[PASS] test_concurrent_request_remove_stress
+ALL HOST MODEL TESTS PASSED
+HOST TEST RUN COMPLETE

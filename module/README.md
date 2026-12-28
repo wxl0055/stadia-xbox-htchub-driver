@@ -1,97 +1,118 @@
-# Xbox BT Rumble (HTC 4.14.83)
+# Stadia Xbox HtcHub Driver
 
-Test Magisk module for the HTC 5G Hub running Android 9 and kernel
-`4.14.83-perf-gd2779062ad3c`.
+Magisk module display name: **Stadia Xbox HtcHub Driver**
 
-**v1.3-test10** is a diagnostic build containing the v1.3 kernel driver plus an
-event-driven native uevent listener. It differs from test9 only in the driver
-remove path: when both rumble motor strengths are already zero, it does not
-send a stop report to the controller. Active rumble still sends the normal
-stop report. This test checks whether the extra report during host shutdown
-causes the controller to power itself off. The v1.3 driver fixes
-force-feedback lifetime bugs found during testing:
-the old ff-memless destroy callback was freeing the driver data, the timer was
-not stopped during teardown, and a test build mistakenly freed the helper
-state that the input core already frees. It also performs FF teardown
-synchronously during driver removal, working around the missing upstream
-input-unregistration fix in the HTC 4.14 kernel.
+Candidate version: **v1.0.0-rc1** (`versionCode=100`)
 
-The v1.3 kernel module was tested manually on the Hub: `FF` and one-second
-vibration were confirmed, and unloading without vibration kept the Hub online.
-`customize.sh` explicitly sets `service.sh` and `xboxbt-uevent` to mode 0755
-during installation.
+Target: HTC 5G Hub, Android 9 (API 28), kernel `4.14.83-perf-gd2779062ad3c`
 
-## What it does
+> **Candidate status: offline verification only.**
+> This package has been built and checked on the build host but has **not**
+> been installed, loaded, or tested on a Hub. It is not a stable release. Do
+> not install it without a separate explicit device-test authorization.
 
-The stock kernel's Microsoft HID driver predates the Xbox Series controller
-and has no force feedback. `xboxbt.ko` binds only to Bluetooth device
-`045e:0b13`, registers `EV_FF` / `FF_RUMBLE`, and sends the standard nine-byte
-Xbox Bluetooth rumble report (report ID `0x03`).
+The historical validated baseline remains **v1.3-test10**. Its complete
+source, binaries, Magisk ZIP, configuration, and logs were frozen under
+`HTC5G-Hub/backups/xbox-rumble-v1.3-test10-frozen-20261228/` and its
+`.zip`/`.tar.gz` archives. The original Magisk ZIP SHA-256 is
+`6e9abd8bc82e8b5297e49597b5180cb5e9bd99d85045f701ffb1134ef4dcfd8a`.
 
-It does not change controller key layouts, audio, trigger rumble, or the rest
-of the kernel.
+Internal identifiers intentionally remain unchanged:
 
-## Event-driven binding
+- Linux HID driver name: `xboxbt`
+- Magisk module ID: `xbox_bt_ff_htc`
+- sysfs driver directory: `/sys/bus/hid/drivers/xboxbt`
+- HID match: `045e:0b13` only
 
-The 4.14 HID bus tries drivers in registration order. Built-in `hid-generic`
-is registered before the late-loaded `xboxbt`, so it claims a controller that
-connects after boot. A one-time boot script is therefore not enough.
+The display name changed for this candidate; no driver registration name,
+sysfs path, or module ID was renamed.
 
-`service.sh` starts `xboxbt-uevent` in a detached session through Magisk's
-BusyBox `setsid` and exits immediately, so later Magisk `late_start` scripts
-are not blocked. The listener:
+## What is in v1.0.0-rc1
 
-1. Opens `NETLINK_KOBJECT_UEVENT` group 1 and blocks waiting for kernel
-   uevents. There is no timer and no periodic sysfs scan.
-2. Performs one startup scan for an already-present
-   `/sys/bus/hid/devices/0005:045E:0B13.*` device.
-3. Handles a `bind` uevent only when `SUBSYSTEM=hid` and the device basename
-   matches `0005:045E:0B13.*`.
-4. On the first matching event, runs Magisk BusyBox `insmod` for `xboxbt.ko`,
-   unbinds the current driver (`hid-generic`), and binds `xboxbt`. If that bind
-   fails, it tries to restore the previous driver.
-5. On controller disconnect and reconnect, `xboxbt.ko` is still loaded; the new
-   HID device's bind event causes only the unbind/rebind sequence. Reconnecting
-   does not require another `insmod`.
+This candidate changes the **kernel driver lifecycle and rumble state
+management** only. It does not include the separate listener/supervisor
+reliability proposal.
 
-When idle, the listener is blocked in the netlink receive. It does not read or
-write sysfs, does not wake on a timer, and does not write log entries for
-unrelated uevents.
+- `xboxbt.ko`: candidate driver, built from `src/xboxbt_hid.c` with the
+  unchanged `src/ff-memless.c`.
+- `xboxbt-uevent`: the unchanged v1.3-test10 static AArch64 listener binary.
+- `service.sh`: unchanged event-driven Magisk late_start launcher.
+- `customize.sh`: unchanged installer permission handling.
+- `META-INF/...`: Magisk installer metadata.
 
-The listener is a static AArch64 binary built from `src/xboxbt_uevent.c` in the
-project. It is not an App and adds no Java service. Magisk's BusyBox is used
-only for `setsid` at startup and `insmod` on the first controller event.
+SHA-256 of this candidate's `xboxbt.ko`:
+`ecbcca2f2efe560d83d93d7a8b575ecf6d4044b081b885bc4324271ff4f18264`.
 
-Test9 was installed on the Hub. With a populated GATT cache the listener
-started, received the HID bind event, loaded `xboxbt.ko`, rebound the
-controller from `hid-generic` to `xboxbt`, and exposed `FF` / `FF_RUMBLE`.
-Test9 also showed a host-reboot regression reported by the user: when
-`xboxbt` was bound before a host reboot, the controller powered itself off at
-shutdown and had to be restarted manually, while stock `hid-generic` allowed
-the controller to wait and reconnect. Test10 has not yet been installed. It
-is a controlled test of the remove-path HID report and does not yet fix any
-other suspected cause.
+The candidate's verified source and binary are from the independent Git
+worktree `stadia-xbox-htchub-driver-rc1` (branch `candidate/v1.0.0-rc1`,
+baseline tag `baseline-v1.3-test10`). The legacy `module_manual/` directory
+and old `diagnostics/` artifacts are retained for history only; they are not
+used to build or package this candidate.
 
-## Test
+## Driver behavior in this candidate
 
-1. Install this ZIP in Magisk, then reboot once.
-2. Check `/data/adb/modules/xbox_bt_ff_htc/xboxbt.log` for the listener start
-   message and that `xboxbt` is not loaded before a controller HID device
-   appears.
-3. Connect the controller. The log should show the controller bind event,
-   `insmod`/load (first time), unbind from `hid-generic`, and bind to `xboxbt`.
-4. Check that Android exposes force feedback:
+The driver still binds only Bluetooth HID `045e:0b13`, registers
+`EV_FF` / `FF_RUMBLE`, and sends the same nine-byte, report-ID-`0x03`
+Bluetooth Xbox rumble report:
 
-   ```sh
-   su -c 'getevent -p /dev/input/eventX'
-   ```
+`[report_id=3, enable, lt, rt, strong, weak, duration, start_delay, loop]`
 
-   The capability list should contain `FF` and `FF_RUMBLE`.
-5. In NetherSX2, open Settings -> Controller Settings, enable
-   `Enable Game Vibration`, select the controller for Port 1, and bind
-   `Large Motor` / `Small Motor`.
+Protocol fields, strong/weak offsets, enable bits, 0..100 scaling,
+`duration/start_delay/loop_count = 0xff/0/0xff`, input key/joystick behavior,
+and the FF helper are unchanged.
 
-If the driver does not load or the controller does not reappear, disable the
-Magisk module and reboot. The stock kernel and `hid-generic` binding are not
-modified. The module stays loaded across controller reconnects; it is unloaded
-by reboot or explicit `rmmod`.
+State semantics:
+
+- `requested_strong/weak`: latest FF request, not proof of output.
+- `host_last_submitted_strong/weak`: last report accepted by the HID core;
+  this is **not** a controller acknowledgement or proof that the motor ran.
+- `output_may_be_active`: conservative state; a failed nonzero attempt keeps
+  it true until a zero report is successfully submitted.
+- `dirty`: a newer request is waiting to be coalesced by the worker.
+- `stopping`: teardown gate; no new work after it is set.
+
+Changes:
+
+1. **D1**: remove no longer decides whether to send a stop report solely from
+   the already-zero request. It waits for the worker to stop and checks the
+   conservative output state plus the last host-submitted report. A pending
+   zero request canceled by remove therefore still leads to a stop report.
+2. **D3**: worker and FF callback use the same spinlock for all shared state;
+   the HID output call is outside the spinlock.
+3. **D2**: if `hid_hw_start()` fails after `xboxbt_input_configured()` has
+   taken its extra input reference and created FF, a probe-only cleanup
+   cancels work, destroys FF, and drops that reference. It does not repeat
+   the HID core's already-performed unwind.
+4. **Idle behavior preserved**: a truly idle driver still sends no extra stop
+   report during remove. Active rumble still gets a normal stop report.
+
+The worker is a single work item; consecutive requests may be coalesced to
+the latest request without losing the final value.
+
+## Offline verification available for this candidate
+
+The candidate worktree contains `docs/evidence/` with build, syntax, symbol,
+CRC, ZIP, and host-model logs. In summary:
+
+- Clang 6.0.2 build with the HTC 4.14.83 kernel configuration succeeded.
+- `xboxbt.ko` vermagic: `4.14.83-perf-gd2779062ad3c SMP preempt mod_unload
+  modversions aarch64`.
+- Undefined symbols and all 37 `__versions` CRCs match the test10 baseline
+  and `out/Module.symvers`.
+- Host state-model tests: 13/13; probe ownership model tests: 9/9; sanitizer
+  runs passed for the host models.
+- No production load, Magisk installation, device interaction, or vibration
+  was performed in this stage.
+
+See the candidate engineering report in the worktree `docs/` directory for
+the complete evidence, limitations, and rollback procedure.
+
+## Installation and validation status
+
+**Do not install this candidate yet.** The current stage explicitly forbids
+installing, unloading, loading, rebinding, vibrating, or rebooting the Hub.
+After a separate authorization, the candidate should be installed only in a
+controlled test with the frozen v1.3-test10 package available as the rollback
+target. A successful build is not device acceptance and this candidate must
+not be labeled stable (`v1.0.0`) until the authorized device validation is
+complete.

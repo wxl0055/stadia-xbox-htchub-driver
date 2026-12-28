@@ -1,0 +1,68 @@
+=== candidate source hash ===
+2bd035bf1ab4eeb99fd287c77a407141fff6c1fbfd90c453656de3a719472242  module-v1.0.0-rc1/xboxbt_hid.c
+94d6322c52d53052ed71d4ac88ad62a6ff65fa748f94bef6e5eb0acb06737d54  module-v1.0.0-rc1/ff-memless.c
+ecbcca2f2efe560d83d93d7a8b575ecf6d4044b081b885bc4324271ff4f18264  module-v1.0.0-rc1/xboxbt.ko
+=== candidate .modinfo ===
+
+String dump of section '.modinfo':
+  [     0]  license=GPL
+  [     c]  author=Local HTC 5G Hub adaptation
+  [    2f]  description=Bluetooth Xbox 045e:0b13 rumble driver for HTC 4.14.83
+  [    72]  vermagic=4.14.83-perf-gd2779062ad3c SMP preempt mod_unload modversions aarch64
+  [    c1]  name=xboxbt
+  [    cd]  depends=
+  [    d6]  alias=hid:b0005g*v0000045Ep00000B13
+
+=== file ===
+module-v1.0.0-rc1/xboxbt.ko: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), BuildID[sha1]=296d6d16849491ffe2d03c133bc5c2d05ae617a4, with debug_info, not stripped
+=== build log ===
+make: Entering directory '/srv/build/htc5g-hub-rumble/kernel'
+WARNING: EXPORT symbol "gsi_write_channel_scratch" [vmlinux] version generation failed, symbol will not be versioned.
+make: Leaving directory '/srv/build/htc5g-hub-rumble/kernel'
+=== syntax check ===
+syntax_log_bytes=0
+=== undefined symbols ===
+                 U __dynamic_pr_debug
+                 U __hid_register_driver
+                 U __kmalloc
+                 U __msecs_to_jiffies
+                 U __stack_chk_fail
+                 U __stack_chk_guard
+                 U _dev_info
+                 U _raw_spin_lock_irq
+                 U _raw_spin_lock_irqsave
+                 U _raw_spin_unlock_irq
+                 U _raw_spin_unlock_irqrestore
+                 U cancel_work_sync
+                 U del_timer
+                 U del_timer_sync
+                 U dev_err
+                 U dev_warn
+                 U devm_kmalloc
+                 U get_device
+                 U hid_hw_start
+                 U hid_hw_stop
+                 U hid_open_report
+                 U hid_unregister_driver
+                 U init_timer_key
+                 U input_ff_create
+                 U input_ff_destroy
+                 U input_set_capability
+                 U jiffies
+                 U jiffies_to_msecs
+                 U kfree
+                 U memset
+                 U mod_timer
+                 U printk
+                 U put_device
+                 U queue_work_on
+                 U set_bit
+                 U system_wq
+=== CRC vs out/Module.symvers ===
+candidate: symbols=37 crc_mismatches=0
+test10: symbols=37 crc_mismatches=0
+new symbols vs test10: []
+removed symbols vs test10: []
+crc changes vs test10: []
+all_candidate_crcs_match_Module_symvers= True
+undefined_candidate= 36 undefined_test10= 36 undef_diff= []

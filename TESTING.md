@@ -1,5 +1,21 @@
 # Manual load and boot-load testing notes
 
+## v1.0.0-rc1 candidate status (2026-12-28)
+
+The current candidate **Stadia Xbox HtcHub Driver v1.0.0-rc1** has been built
+and verified offline only. It has **not** been installed, loaded, unloaded,
+rebound, or vibration-tested on the Hub. The current stage forbids all of
+those operations and forbids rebooting the Hub.
+
+The procedures below are retained as historical v1.3-test10 and manual-test
+instructions. Do not treat them as authorization or as evidence for the
+rc1 candidate. Candidate evidence is in `docs/`, and the frozen rollback
+baseline is the original v1.3-test10 package plus the persistent backup
+under `HTC5G-Hub/backups/xbox-rumble-v1.3-test10-frozen-20261228/`.
+
+**Do not run the commands in this file against the Hub without separate
+explicit authorization for the candidate.**
+
 The previous manual test package (`v1.3-test9-manual.zip`) was archived with
 the superseded test9 build. The active verified package is the automatic
 v1.3-test10.
