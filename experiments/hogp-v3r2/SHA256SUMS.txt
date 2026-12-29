@@ -1,0 +1,3 @@
+57b0ffdffe9c8cca262e9d81eba22c847b68e366af1794eeb1751f7b2fdc448b  HTC-HOGP-v3r2-public-source.zip
+6fc909c235750503060c90a7f6d926d9124f378e7e1123f82942c927efd79970  Stadia-Xbox-HID-v0.1.1-Magisk-public.zip
+5ca58ceb834c61d664d7119e491a6b01479a0c86f5c7e75aa2eaac67c287bb6b  stadia-xbox-hid-v0.1.1-source-public.zip

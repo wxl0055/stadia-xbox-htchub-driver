@@ -1,0 +1,6 @@
+id=htc_hogp_lifecycle_v4_20261229
+name=HTC HOGP v3r2 (test)
+version=3r2-test1
+versionCode=9
+author=local
+description=Reuses real shared discovery and preserves background connect on failure.
